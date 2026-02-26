@@ -14,39 +14,6 @@
 #    - RNG failure resistance
 #
 #  misuse bounds and limits:
-  File "/home/jt/Desktop/vault/vault.py", line 52, in <module>
-    main()
-    ~~~~^^
-  File "/home/jt/Desktop/vault/vault.py", line 44, in main
-    os.rmdir("vault/")  # Clean up the vault directory
-    ~~~~~~~~^^^^^^^^^^
-OSError: [Errno 39] Directory not empty: 'vault/'
-jt@thinkpad:~/Desktop/vault$ python3 vault.py 
-
-JT's VAULT
-
-lock or unlock? >> unlock
-unlock key >> pass
-Traceback (most recent call last):
-  File "/home/jt/Desktop/vault/vault.py", line 52, in <module>
-
-#  - confidentiality is preserved under arbitrary nonce
-  File "/home/jt/Desktop/vault/vault.py", line 52, in <module>
-    main()
-    ~~~~^^
-  File "/home/jt/Desktop/vault/vault.py", line 44, in main
-    os.rmdir("vault/")  # Clean up the vault directory
-    ~~~~~~~~^^^^^^^^^^
-OSError: [Errno 39] Directory not empty: 'vault/'
-jt@thinkpad:~/Desktop/vault$ python3 vault.py 
-
-JT's VAULT
-
-lock or unlock? >> unlock
-unlock key >> pass
-Traceback (most recent call last):
-  File "/home/jt/Desktop/vault/vault.py", line 52, in <module>
- reuse
 #  - repeated encryption of identical plaintext with identical
 #    associated data reveals equality only
 #  - authenticity is always preserved
