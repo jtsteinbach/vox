@@ -1,4 +1,4 @@
-#  Vox Encryption Module      v1.7.2
+#  Vox Encryption Module      v1.7.3
 #  Documentation          jts.gg/vox
 #  License         r2.jts.gg/license
 #
@@ -85,7 +85,7 @@ def decrypt(
     *,
     associated_data: bytes = b"",
     asym: bool = False
-) -> str:
+) -> bytes:
     # verifies authenticity before decryption
 
     if asym:
@@ -94,7 +94,7 @@ def decrypt(
         shared = _kem_decapsulate(enc, passkey)
         ctx = _get_context(shared)
         pt = _aead_decrypt(ctx, ct, associated_data)
-        return pt.decode("utf-8")
+        return pt
 
     ctx = _get_context(passkey.encode())
     pt = _aead_decrypt(ctx, ciphertext, associated_data)
