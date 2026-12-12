@@ -7,7 +7,7 @@
 #    - PBKDF2-HMAC-SHA512 (key stretching)
 #    - HKDF-Expand (RFC 5869) (key separation)
 #
-#  and a forward-secret asymmetric mode using:
+#  a forward-secret asymmetric mode and an ephemeral KEM for handshakes using:
 #    - X25519 (RFC 7748) (classical key agreement)
 #    - quasi-cyclic code-based KEM, HQC parameter sets (post-quantum)
 #    - SHA-512 hash chains and merkle trees (epoch keys and identities)
@@ -20,6 +20,7 @@
 #    - asymmetric: hybrid post-quantum security (holds if either X25519
 #      or the code-based KEM holds)
 #    - asymmetric: forward secrecy per epoch (see ratchet)
+#    - ephemeral KEM: forward secrecy per handshake (keys live in memory only)
 #
 #  misuse bounds and limits:
 #  - repeated encryption of identical plaintext with identical
@@ -51,6 +52,7 @@ ID_MAGIC        = b"VXID1"  # identity
 SK_MAGIC        = b"VXSK1"  # secret key
 CARD_MAGIC      = b"VXC1"   # epoch card
 CT_MAGIC        = b"VXA1"   # asymmetric ciphertext
+KEM_MAGIC       = b"VXK1"   # ephemeral KEM public key / ciphertext
 
 DEFAULT_LEVEL   = 256       # KEM security level (128 / 192 / 256)
 DEFAULT_EPOCHS  = 52        # epochs per identity
@@ -369,6 +371,55 @@ def key_info(key: str, now: float = None) -> dict:
         "expires": start + count * period,
         "expired": current >= count,
     }
+
+# ephemeral KEM
+# one-time hybrid key pairs for interactive handshakes. no identity, no card,
+# no ratchet: the secret key exists only in memory and is used once, so it
+# gives forward secrecy as soon as it is dropped. authentication is up to the
+# protocol around it (e.g. an HMAC over the transcript with a pre-shared key).
+#
+# public key:  "VXK1" | level u16 | hybrid public key
+# ciphertext:  "VXK1" | level u16 | hybrid ciphertext
+# secret key:  level u16 | seed (32)
+
+def kem_keypair(level: int = DEFAULT_LEVEL):
+    # returns (public_key, secret_key) as bytes; use the secret key once
+
+    if level not in _PARAMS:
+        raise ValueError("level must be 128, 192 or 256")
+    pk, seed = _hybrid_keygen(os.urandom(32), level)
+    return (
+        KEM_MAGIC + struct.pack(">H", level) + pk,
+        struct.pack(">H", level) + seed
+    )
+
+
+def kem_encapsulate(public_key: bytes, *, context: bytes = b""):
+    # returns (ciphertext, shared_secret); shared_secret is 64 bytes
+    # context binds the secret to the caller's transcript
+
+    level = _kem_level(public_key, _hybrid_pk_len)
+    ct, shared = _hybrid_encaps(public_key[6:], level, context)
+    return KEM_MAGIC + struct.pack(">H", level) + ct, shared
+
+
+def kem_decapsulate(ciphertext: bytes, secret_key: bytes, *, context: bytes = b"") -> bytes:
+    # returns the 64-byte shared secret; a tampered ciphertext or a different
+    # context yields an unrelated secret, so the next AEAD step fails
+
+    level = _kem_level(ciphertext, _hybrid_ct_len)
+    if len(secret_key) != 34 or struct.unpack(">H", secret_key[:2])[0] != level:
+        raise ValueError("secret key does not match ciphertext")
+    return _hybrid_decaps(ciphertext[6:], secret_key[2:], level, context)
+
+
+def _kem_level(blob: bytes, length_of) -> int:
+    if len(blob) < 6 or not blob.startswith(KEM_MAGIC):
+        raise ValueError("not a vox KEM value")
+    (level,) = struct.unpack(">H", blob[4:6])
+    if level not in _PARAMS or len(blob) != 6 + length_of(level):
+        raise ValueError("malformed vox KEM value")
+    return level
 
 # asymmetric core
 
