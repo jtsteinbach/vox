@@ -144,7 +144,7 @@ Asymmetric mode lets anyone encrypt to you without a shared secret. It uses thre
 | --------------- | ------------ | ------------------------------------------ | ------------------------- |
 | **Identity**    | 116 chars    | Shared with everyone once                  | Never (until it expires)  |
 | **Epoch card**  | 3.5–10 KB    | Published by you for each epoch            | Every epoch               |
-| **Secret key**  | ~4.5 KB      | Only you                                   | Shrinks with each ratchet |
+| **Secret key**  | ~4.5 KB      | Only you                                   | Moves forward with each ratchet (size stays the same) |
 
 The identity is like a phone number: share it once, and confirm it with `fingerprint()` over a separate channel (in person, by phone). A card is the public key for one epoch plus a proof that it belongs to your identity. Senders fetch your current card, and Vox verifies it against your identity on every `encrypt()`.
 
@@ -342,7 +342,7 @@ The header is authenticated as associated data.
 | 192   | 3             | 6,584 chars  | 9,132 bytes        |
 | 256   | 5 (default)   | 10,212 chars | 14,578 bytes       |
 
-Identities are always 116 characters. Secret keys are about 4.5 KB for 52 epochs (64 bytes per epoch plus a small header).
+Identities are always 116 characters. Secret keys are about 4.5 KB for 52 epochs (64 bytes per epoch plus a small header). The size does not change when you ratchet: the key keeps every epoch's public leaf hash so it can still build cards, and only the secret seed and epoch index move forward.
 
 ## Migrating from v1.7.3
 
